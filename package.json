@@ -1,5 +1,6 @@
 {
   "name": "@prkedia81/notion-blogs",
+  "scope": "@prkedia81",
   "version": "0.0.1",
   "description": "Creating a blog from Notion DB",
   "main": "dist/index.js",
