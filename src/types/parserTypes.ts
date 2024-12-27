@@ -10,7 +10,15 @@ declare interface BaseBlock {
     | 'column'
     | 'heading_1'
     | 'heading_2'
-    | 'heading_3';
+    | 'heading_3'
+    | 'numbered_list_item'
+    | 'bulleted_list_item'
+    | 'table'
+    | 'table_row'
+    | 'divider'
+    | 'video'
+    | 'file'
+    | 'to_do';
   hasChildren: boolean;
   children?: Block[] | null;
 }
@@ -91,6 +99,81 @@ declare interface HeadingBlock extends BaseBlock {
   };
 }
 
+declare interface NumberedListItemBlock extends BaseBlock {
+  type: 'numbered_list_item';
+  numberedListItem: {
+    richText: RichText[];
+    color: string;
+  };
+}
+
+declare interface BulletedListItemBlock extends BaseBlock {
+  type: 'bulleted_list_item';
+  bulletedListItem: {
+    richText: RichText[];
+    color: string;
+  };
+}
+
+// Add new interfaces for tables
+declare interface TableBlock extends BaseBlock {
+  type: 'table';
+  table: {
+    tableWidth: number;
+    hasColumnHeader: boolean;
+    hasRowHeader: boolean;
+  };
+  children: TableRowBlock[];
+}
+
+declare interface TableRowBlock extends BaseBlock {
+  type: 'table_row';
+  tableRow: {
+    cells: RichText[][];
+  };
+}
+
+// Add new interface for divider
+declare interface DividerBlock extends BaseBlock {
+  type: 'divider';
+}
+
+// Add new interface for video
+declare interface VideoBlock extends BaseBlock {
+  type: 'video';
+  video: {
+    caption: RichText[];
+    type: 'external';
+    external: {
+      url: string;
+    };
+  };
+}
+
+// Add new interface for file
+declare interface FileBlock extends BaseBlock {
+  type: 'file';
+  file: {
+    caption: RichText[];
+    type: 'file' | 'external';
+    file: {
+      url: string;
+      expiry_time: string;
+      name: string;
+    };
+  };
+}
+
+// Add new interface for todo
+declare interface TodoBlock extends BaseBlock {
+  type: 'to_do';
+  todo: {
+    richText: RichText[];
+    checked: boolean;
+    color: string;
+  };
+}
+
 // Union type for all possible blocks
 declare type Block =
   | ParagraphBlock
@@ -99,6 +182,14 @@ declare type Block =
   | ColumnListBlock
   | ColumnBlock
   | HeadingBlock
+  | NumberedListItemBlock
+  | BulletedListItemBlock
+  | TableBlock
+  | TableRowBlock
+  | DividerBlock
+  | VideoBlock
+  | FileBlock
+  | TodoBlock
   | null;
 
 export {
@@ -110,5 +201,13 @@ export {
   ColumnListBlock,
   ColumnBlock,
   HeadingBlock,
+  NumberedListItemBlock,
+  BulletedListItemBlock,
+  TableBlock,
+  TableRowBlock,
+  DividerBlock,
+  VideoBlock,
+  FileBlock,
+  TodoBlock,
   Block,
 };

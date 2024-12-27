@@ -7,6 +7,14 @@ import {
   ImageBlockObjectResponse,
   ParagraphBlockObjectResponse,
   RichTextItemResponse,
+  NumberedListItemBlockObjectResponse,
+  BulletedListItemBlockObjectResponse,
+  TableBlockObjectResponse,
+  TableRowBlockObjectResponse,
+  DividerBlockObjectResponse,
+  VideoBlockObjectResponse,
+  FileBlockObjectResponse,
+  ToDoBlockObjectResponse,
 } from '@notionhq/client/build/src/api-endpoints';
 import type { BlockTypes } from '../types/notionTypes';
 import type {
@@ -18,6 +26,14 @@ import type {
   ColumnListBlock,
   ColumnBlock,
   HeadingBlock,
+  NumberedListItemBlock,
+  BulletedListItemBlock,
+  TableBlock,
+  TableRowBlock,
+  DividerBlock,
+  VideoBlock,
+  FileBlock,
+  TodoBlock,
 } from '../types/parserTypes';
 
 class NotionBlockParser {
@@ -44,7 +60,24 @@ class NotionBlockParser {
       case 'heading_2':
       case 'heading_3':
         return this.parseHeading(block);
+      case 'numbered_list_item':
+        return this.parseNumberedListItem(block);
+      case 'bulleted_list_item':
+        return this.parseBulletedListItem(block);
+      case 'table':
+        return this.parseTable(block);
+      case 'table_row':
+        return this.parseTableRow(block);
+      case 'divider':
+        return this.parseDivider(block);
+      case 'video':
+        return this.parseVideo(block);
+      case 'file':
+        return this.parseFile(block);
+      case 'to_do':
+        return this.parseTodo(block);
       default:
+        // console.log(block, block.type);
         return null;
     }
   }
@@ -75,7 +108,7 @@ class NotionBlockParser {
       },
     };
   }
-
+  //
   private parseImage(block: ImageBlockObjectResponse): ImageBlock {
     return {
       id: block.id,
@@ -163,6 +196,110 @@ class NotionBlockParser {
       },
     };
   }
+
+  private parseNumberedListItem(block: NumberedListItemBlockObjectResponse): NumberedListItemBlock {
+    return {
+      id: block.id,
+      type: 'numbered_list_item',
+      hasChildren: block.has_children,
+      numberedListItem: {
+        richText: this.parseRichText(block.numbered_list_item.rich_text),
+        color: block.numbered_list_item.color,
+      },
+    };
+  }
+
+  private parseBulletedListItem(block: BulletedListItemBlockObjectResponse): BulletedListItemBlock {
+    return {
+      id: block.id,
+      type: 'bulleted_list_item',
+      hasChildren: block.has_children,
+      bulletedListItem: {
+        richText: this.parseRichText(block.bulleted_list_item.rich_text),
+        color: block.bulleted_list_item.color,
+      },
+    };
+  }
+
+  private parseTable(block: TableBlockObjectResponse): TableBlock {
+    return {
+      id: block.id,
+      type: 'table',
+      hasChildren: block.has_children,
+      table: {
+        tableWidth: block.table.table_width,
+        hasColumnHeader: block.table.has_column_header,
+        hasRowHeader: block.table.has_row_header,
+      },
+      children:
+        // @ts-ignore
+        (block.children?.map((child: any) => this.parseBlock(child)) as TableRowBlock[]) || [],
+    };
+  }
+
+  private parseTableRow(block: TableRowBlockObjectResponse): TableRowBlock {
+    return {
+      id: block.id,
+      type: 'table_row',
+      hasChildren: block.has_children,
+      tableRow: {
+        cells: block.table_row.cells.map((cell) => this.parseRichText(cell)),
+      },
+    };
+  }
+
+  private parseDivider(block: DividerBlockObjectResponse): DividerBlock {
+    return {
+      id: block.id,
+      type: 'divider',
+      hasChildren: false,
+    };
+  }
+
+  private parseVideo(block: VideoBlockObjectResponse): VideoBlock {
+    return {
+      id: block.id,
+      type: 'video',
+      hasChildren: block.has_children,
+      video: {
+        caption: this.parseRichText(block.video.caption),
+        type: block.video.type === 'file' ? 'external' : block.video.type,
+        external: {
+          url: block.video.type === 'external' ? block.video.external.url : block.video.file.url,
+        },
+      },
+    };
+  }
+
+  private parseFile(block: FileBlockObjectResponse): FileBlock {
+    return {
+      id: block.id,
+      type: 'file',
+      hasChildren: block.has_children,
+      file: {
+        caption: this.parseRichText(block.file.caption),
+        type: block.file.type,
+        file: {
+          url: block.file.type === 'external' ? block.file.external.url : block.file.file.url,
+          expiry_time: block.file.type === 'external' ? '' : block.file.file.expiry_time,
+          name: block.file.name,
+        },
+      },
+    };
+  }
+
+  private parseTodo(block: ToDoBlockObjectResponse): TodoBlock {
+    return {
+      id: block.id,
+      type: 'to_do',
+      hasChildren: block.has_children,
+      todo: {
+        richText: this.parseRichText(block.to_do.rich_text),
+        checked: block.to_do.checked,
+        color: block.to_do.color,
+      },
+    };
+  }
 }
 
 // HTML Generator class
@@ -175,12 +312,63 @@ class HTMLGenerator {
 
   generateHTML(blocks: any[]): string {
     const parsedBlocks = this.parser.parseBlocks(blocks);
-    // return "here";
     return this.blocksToHTML(parsedBlocks);
   }
 
   private blocksToHTML(blocks: Block[]): string {
-    return blocks.map((block) => this.blockToHTML(block)).join('\n');
+    let html = '';
+    let isInNumberedList = false;
+    let isInBulletedList = false;
+    let isInTodoList = false;
+
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
+      if (!block) continue;
+
+      if (block.type === 'numbered_list_item') {
+        if (!isInNumberedList) {
+          html += '<ol>';
+          isInNumberedList = true;
+        }
+      } else if (isInNumberedList) {
+        html += '</ol>';
+        isInNumberedList = false;
+      }
+
+      if (block.type === 'bulleted_list_item') {
+        if (!isInBulletedList) {
+          html += '<ul>';
+          isInBulletedList = true;
+        }
+      } else if (isInBulletedList) {
+        html += '</ul>';
+        isInBulletedList = false;
+      }
+
+      if (block.type === 'to_do') {
+        if (!isInTodoList) {
+          html += '<div class="notion-todo-list">';
+          isInTodoList = true;
+        }
+      } else if (isInTodoList) {
+        html += '</div>';
+        isInTodoList = false;
+      }
+
+      html += this.blockToHTML(block);
+    }
+
+    if (isInNumberedList) {
+      html += '</ol>';
+    }
+    if (isInBulletedList) {
+      html += '</ul>';
+    }
+    if (isInTodoList) {
+      html += '</div>';
+    }
+
+    return html;
   }
 
   private blockToHTML(block: Block): string {
@@ -201,6 +389,22 @@ class HTMLGenerator {
       case 'heading_2':
       case 'heading_3':
         return this.headingToHTML(block);
+      case 'numbered_list_item':
+        return this.numberedListItemToHTML(block);
+      case 'bulleted_list_item':
+        return this.bulletedListItemToHTML(block);
+      case 'table':
+        return this.tableToHTML(block);
+      case 'table_row':
+        return this.tableRowToHTML(block);
+      case 'divider':
+        return this.dividerToHTML(block);
+      case 'video':
+        return this.videoToHTML(block);
+      case 'file':
+        return this.fileToHTML(block);
+      case 'to_do':
+        return this.todoToHTML(block);
       default:
         return '';
     }
@@ -283,6 +487,126 @@ class HTMLGenerator {
       <${headingTag} class="notion-heading color-${block.heading.color}">
         ${this.richTextToHTML(block.heading.richText)}
       </${headingTag}>
+    `;
+  }
+
+  private numberedListItemToHTML(block: NumberedListItemBlock): string {
+    const content = this.richTextToHTML(block.numberedListItem.richText);
+    const colorClass =
+      block.numberedListItem.color !== 'default'
+        ? ` class="color-${block.numberedListItem.color}"`
+        : '';
+    return `<li${colorClass}>${content}</li>`;
+  }
+
+  private bulletedListItemToHTML(block: BulletedListItemBlock): string {
+    const content = this.richTextToHTML(block.bulletedListItem.richText);
+    const colorClass =
+      block.bulletedListItem.color !== 'default'
+        ? ` class="color-${block.bulletedListItem.color}"`
+        : '';
+    return `<li${colorClass}>${content}</li>`;
+  }
+
+  private tableToHTML(block: TableBlock): string {
+    const rows = block.children.map((row) => this.blockToHTML(row)).join('');
+    return `
+      <div class="notion-table-container">
+        <table class="notion-table">
+          ${rows}
+        </table>
+      </div>
+    `;
+  }
+
+  private tableRowToHTML(block: TableRowBlock): string {
+    const cells = block.tableRow.cells
+      .map((cell) => `<td>${this.richTextToHTML(cell)}</td>`)
+      .join('');
+    return `<tr>${cells}</tr>`;
+  }
+
+  private dividerToHTML(block: DividerBlock): string {
+    return '<hr class="notion-hr" />';
+  }
+
+  private videoToHTML(block: VideoBlock): string {
+    const url = block.video.external.url;
+    const caption =
+      block.video.caption.length > 0
+        ? `<figcaption>${this.richTextToHTML(block.video.caption)}</figcaption>`
+        : '';
+
+    // Handle YouTube videos
+    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+      const videoId = this.getYouTubeVideoId(url);
+      if (videoId) {
+        return `
+          <figure class="notion-video">
+            <div class="notion-video-container">
+              <iframe
+                src="https://www.youtube.com/embed/${videoId}"
+                frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+                loading="lazy"
+              ></iframe>
+            </div>
+            ${caption}
+          </figure>
+        `;
+      }
+    }
+
+    // Default video embed
+    return `
+      <figure class="notion-video">
+        <div class="notion-video-container">
+          <video controls src="${url}"></video>
+        </div>
+        ${caption}
+      </figure>
+    `;
+  }
+
+  // Helper method to extract YouTube video ID
+  private getYouTubeVideoId(url: string): string | null {
+    const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
+    const match = url.match(regExp);
+    return match && match[7].length === 11 ? match[7] : null;
+  }
+
+  private fileToHTML(block: FileBlock): string {
+    const caption =
+      block.file.caption.length > 0
+        ? `<figcaption>${this.richTextToHTML(block.file.caption)}</figcaption>`
+        : '';
+
+    return `
+      <figure class="notion-file">
+        <div class="notion-file-link">
+          <a href="${block.file.file.url}" target="_blank" rel="noopener noreferrer">
+            <span class="notion-file-icon">📎</span>
+            <span class="notion-file-name">${block.file.file.name}</span>
+          </a>
+        </div>
+        ${caption}
+      </figure>
+    `;
+  }
+
+  private todoToHTML(block: TodoBlock): string {
+    const content = this.richTextToHTML(block.todo.richText);
+    const colorClass = block.todo.color !== 'default' ? ` color-${block.todo.color}` : '';
+    const checkedClass = block.todo.checked ? ' checked' : '';
+
+    return `
+      <div class="notion-todo-item${colorClass}${checkedClass}">
+        <div class="notion-todo-checkbox">
+          <input type="checkbox" ${block.todo.checked ? 'checked' : ''} disabled />
+        </div>
+        <div class="notion-todo-text">${content}</div>
+      </div>
     `;
   }
 }

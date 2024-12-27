@@ -13,6 +13,7 @@ import { getAllTags } from './tags';
 import { parseBlocksToHTML } from './blocksToHtml';
 import { retryRequest } from '../utils/retryRequests';
 import { Client } from '@notionhq/client';
+import { debug } from '..';
 
 function structureSingleBlogObject(
   post: BlogPageResult,
@@ -52,30 +53,31 @@ function structureSingleBlogObject(
       bio: author.properties.authorBio?.rich_text[0]?.plain_text || '',
     })),
     slug: properties.slug.formula.type === 'string' ? properties.slug.formula.string! : '/',
-    featured: properties.featured?.checkbox || false,
+    featured: properties.featured?.checkbox ?? false,
+    // TODO: Fix this
     // @ts-ignore
-    seoDescription: properties.seoDescription.rich_text[0].plain_text || '',
+    seoDescription: properties.seoDescription?.rich_text[0]?.plain_text ?? '',
     lastEditedDate,
     publishedDate,
     coverImage:
       properties.coverImage?.files.map((file) =>
         file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
-      ) || [],
+      ) ?? [],
     ID: post.id,
-    isPublished: properties.isPublished?.checkbox || false,
+    isPublished: properties.isPublished?.checkbox ?? false,
     tags: postTags.map((tag) => ({
       id: tag.id,
       // @ts-ignore
-      name: tag.properties.name.title[0].plain_text || '',
+      name: tag.properties.name.title[0].plain_text ?? '',
       slug:
         tag.properties.slug.formula.type === 'string'
           ? tag.properties.slug.formula.string!
           : '/not-found',
     })),
     // @ts-ignore
-    'AI summary': properties['AI summary']?.rich_text[0].plain_text || '',
+    'AI summary': properties['AI summary']?.rich_text[0]?.plain_text ?? '',
     // @ts-ignore
-    title: properties.title.title[0].plain_text || '',
+    title: properties.title?.title[0]?.plain_text ?? '',
   };
 }
 
