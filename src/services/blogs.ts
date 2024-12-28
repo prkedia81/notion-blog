@@ -162,16 +162,14 @@ async function getAllBlocks(client: Client, blockId: string) {
   return allBlocks;
 }
 
-export async function getBlogBySlug(client: Client, slug: string): Promise<BlogPost | null> {
+export async function getBlogById(client: Client, id: string): Promise<BlogPost | null> {
   // TODO: If not found return null
   const postPromise = client.databases.query({
     database_id: getBlogId(),
     filter: {
-      property: 'slug',
-      formula: {
-        string: {
-          equals: slug,
-        },
+      property: 'ID',
+      unique_id: {
+        equals: parseInt(id.split('-')[1]),
       },
     },
   }) as Promise<BlogDbReq>;
