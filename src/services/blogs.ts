@@ -52,7 +52,7 @@ function structureSingleBlogObject(
     createdDate,
     content,
     author: postAuthors.map((author) => ({
-      id: author.id,
+      id: author.properties.ID.unique_id.number || 0,
       // @ts-ignore
       name: author.properties.name.title[0].plain_text! || '',
       slug:
@@ -82,10 +82,10 @@ function structureSingleBlogObject(
       properties.coverImage?.files.map((file) =>
         file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
       ) ?? [],
-    ID: post.id,
+    ID: properties.ID.unique_id.number || 0,
     isPublished: properties.isPublished?.checkbox ?? false,
     tags: postTags.map((tag) => ({
-      id: tag.id,
+      id: tag.properties.ID.unique_id.number || 0,
       // @ts-ignore
       name: tag.properties.name.title[0].plain_text ?? '',
       slug:
@@ -110,11 +110,17 @@ function structureBlogObject(posts: BlogDbReq, tags: TagsDbReq, authors: Authors
 
 // get all the posts
 export async function getAllPosts(client: Client) {
-  // TODO: Add published
+  // TODO: Add published -> !!
 
   // TODO: Get Paginated content -> Fix this later
   const postsPromise = client.databases.query({
     database_id: getBlogId(),
+    filter: {
+      property: 'isPublished',
+      checkbox: {
+        equals: true,
+      },
+    },
   }) as Promise<BlogDbReq>;
   const tagsPromise = getAllTags(client);
   const authorsPromise = getAllAuthors(client);
@@ -169,7 +175,7 @@ export async function getBlogById(client: Client, id: string): Promise<BlogPost 
     filter: {
       property: 'ID',
       unique_id: {
-        equals: parseInt(id.split('-')[1]),
+        equals: parseInt(id),
       },
     },
   }) as Promise<BlogDbReq>;
