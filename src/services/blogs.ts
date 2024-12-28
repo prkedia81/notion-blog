@@ -15,6 +15,20 @@ import { retryRequest } from '../utils/retryRequests';
 import { Client } from '@notionhq/client';
 import { debug } from '..';
 
+function convertToSlug(text: string): string {
+  return (
+    text
+      // Convert to lowercase
+      .toLowerCase()
+      // Replace all special characters and spaces with hyphens
+      .replace(/[^a-z0-9]+/g, '-')
+      // Remove hyphens from start and end
+      .replace(/^-+|-+$/g, '')
+      // Remove consecutive hyphens
+      .replace(/-+/g, '-')
+  );
+}
+
 function structureSingleBlogObject(
   post: BlogPageResult,
   tags: TagsDbReq,
@@ -52,7 +66,12 @@ function structureSingleBlogObject(
       // @ts-ignore
       bio: author.properties.authorBio?.rich_text[0]?.plain_text || '',
     })),
-    slug: properties.slug.formula.type === 'string' ? properties.slug.formula.string! : '/',
+    // @ts-ignore
+    slug:
+      // @ts-ignore
+      properties.slug?.rich_text[0]?.plain_text ??
+      // @ts-ignore
+      convertToSlug(properties.title?.title[0]?.plain_text ?? ''),
     featured: properties.featured?.checkbox ?? false,
     // TODO: Fix this
     // @ts-ignore

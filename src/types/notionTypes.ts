@@ -27,7 +27,7 @@ declare interface RelationProperty {
 declare interface BlogPageProperties extends Record<string, any> {
   createdDate: CreatedTimePropertyItemObjectResponse;
   author: RelationProperty;
-  slug: FormulaPropertyItemObjectResponse;
+  slug: RichTextPropertyItemObjectResponse;
   featured: CheckboxPropertyItemObjectResponse;
   seoDescription: RichTextPropertyItemObjectResponse;
   lastEditedDate: LastEditedTimePropertyItemObjectResponse;
