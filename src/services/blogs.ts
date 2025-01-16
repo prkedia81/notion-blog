@@ -200,23 +200,9 @@ export async function getPageById(client: Client, id: string) {
 }
 
 export async function getSimilarPosts(client: Client, currentBlogId: string): Promise<BlogPost[]> {
-  const postsPromise = client.databases.query({
-    database_id: getBlogId(),
-    filter: {
-      property: 'isPublished',
-      checkbox: {
-        equals: true,
-      },
-    },
-  }) as Promise<BlogDbReq>;
-  const tagsPromise = getAllTags(client);
-  const authorsPromise = getAllAuthors(client);
-
-  const [posts, tags, authors] = await Promise.all([postsPromise, tagsPromise, authorsPromise]);
-
-  //find current blog post details
-  const currentPost = posts.results.find(
-    (post) => post.properties.ID.unique_id.number === parseInt(currentBlogId)
+  const structuredPosts = await getAllPosts(client);
+  const currentPost = structuredPosts.find(
+    (post) => post.ID === parseInt(currentBlogId)
   );
 
   if (!currentPost) {
@@ -227,7 +213,7 @@ export async function getSimilarPosts(client: Client, currentBlogId: string): Pr
   const currentAuthorIds = currentPost.properties.author?.relation.map((relation) => relation.id) || [];
   const currentTagIds = currentPost.properties.tags?.relation.map((relation) => relation.id) || [];
 
-  const similarPosts = posts.results.filter((post) => {
+  const similarPosts = structuredPosts.results.filter((post) => {
     const postAuthorIds = post.properties.author?.relation.map((relation) => relation.id) || [];
     const postTagIds = post.properties.tags?.relation.map((relation) => relation.id) || [];
 
@@ -237,19 +223,6 @@ export async function getSimilarPosts(client: Client, currentBlogId: string): Pr
     //exclude the current post from the results
     return (hasSharedAuthor || hasSharedTag) && post.properties.ID.unique_id.number !== parseInt(currentBlogId);
   });
-
-  const structuredPosts = structureBlogObject(
-    {
-      results: similarPosts,
-      has_more: false,
-      next_cursor: null,
-      object: 'list',
-      type: 'page_or_database',
-      page_or_database: {},
-    } as BlogDbReq,
-    tags,
-    authors
-  );
 
   return structuredPosts;
 }
