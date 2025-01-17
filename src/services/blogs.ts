@@ -198,3 +198,31 @@ export async function getPageById(client: Client, id: string) {
   });
   return myPost;
 }
+
+export async function getSimilarPosts(client: Client, currentBlogId: string): Promise<BlogPost[]> {
+  const structuredPosts = await getAllPosts(client);
+  const currentPost = structuredPosts.find(
+    (post) => post.ID === parseInt(currentBlogId)
+  );
+
+  if (!currentPost) {
+    console.warn(`Blog with ID ${currentBlogId} not found.`);
+    return [];
+  }
+
+  const currentAuthorIds = currentPost.properties.author?.relation.map((relation) => relation.id) || [];
+  const currentTagIds = currentPost.properties.tags?.relation.map((relation) => relation.id) || [];
+
+  const similarPosts = structuredPosts.results.filter((post) => {
+    const postAuthorIds = post.properties.author?.relation.map((relation) => relation.id) || [];
+    const postTagIds = post.properties.tags?.relation.map((relation) => relation.id) || [];
+
+    const hasSharedAuthor = postAuthorIds.some((authorId) => currentAuthorIds.includes(authorId));
+    const hasSharedTag = postTagIds.some((tagId) => currentTagIds.includes(tagId));
+
+    //exclude the current post from the results
+    return (hasSharedAuthor || hasSharedTag) && post.properties.ID.unique_id.number !== parseInt(currentBlogId);
+  });
+
+  return structuredPosts;
+}
