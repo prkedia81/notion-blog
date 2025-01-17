@@ -41,55 +41,55 @@ function structureSingleBlogObject(
   const createdDate = properties.createdDate?.created_time ?? '';
   const lastEditedDate = properties.lastEditedDate?.last_edited_time ?? '';
   const publishedDate = properties.publishedDate?.date?.start ?? '';
-  const authorIds = properties.author?.relation.map((relation) => relation.id) || [];
-  const tagIds = properties.tags?.relation.map((relation) => relation.id) || [];
+  const authorIds = properties.author?.relation?.map((relation) => relation.id) || [];
+  const tagIds = properties.tags?.relation?.map((relation) => relation.id) || [];
 
   // Find authors and tags based on IDs
-  const postAuthors = authors.results.filter((author) => authorIds.includes(author.id));
-  const postTags = tags.results.filter((tag) => tagIds.includes(tag.id));
+  const postAuthors = authors?.results?.filter((author) => authorIds.includes(author.id)) || [];
+  const postTags = tags?.results?.filter((tag) => tagIds.includes(tag.id)) || [];
 
   return {
     createdDate,
     content,
     author: postAuthors.map((author) => ({
-      id: author.properties.ID.unique_id.number || 0,
+      id: author.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
-      name: author.properties.name.title[0].plain_text! || '',
+      name: author.properties.name?.title?.[0]?.plain_text ?? '',
       slug:
-        author.properties.slug.formula.type === 'string'
+        author.properties.slug?.formula?.type === 'string'
           ? author.properties.slug.formula.string!
           : '/not-found',
       image:
-        author.properties.authorImage?.files.map((file) =>
+        author.properties.authorImage?.files?.map((file) =>
           file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
         ) || [],
       // @ts-ignore
-      bio: author.properties.authorBio?.rich_text[0]?.plain_text || '',
+      bio: author.properties.authorBio?.rich_text?.[0]?.plain_text || '',
     })),
     // @ts-ignore
     slug:
       // @ts-ignore
-      properties.slug?.rich_text[0]?.plain_text ??
+      properties.slug?.rich_text?.[0]?.plain_text ??
       // @ts-ignore
       convertToSlug(properties.title?.title[0]?.plain_text ?? ''),
     featured: properties.featured?.checkbox ?? false,
     // TODO: Fix this
     // @ts-ignore
-    seoDescription: properties.seoDescription?.rich_text[0]?.plain_text ?? '',
+    seoDescription: properties.seoDescription?.rich_text?.[0]?.plain_text ?? '',
     lastEditedDate,
     publishedDate,
     coverImage:
       properties.coverImage?.files.map((file) =>
         file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
       ) ?? [],
-    ID: properties.ID.unique_id.number || 0,
+    ID: properties.ID?.unique_id?.number || 0,
     isPublished: properties.isPublished?.checkbox ?? false,
     tags: postTags.map((tag) => ({
-      id: tag.properties.ID.unique_id.number || 0,
+      id: tag.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
-      name: tag.properties.name.title[0].plain_text ?? '',
+      name: tag.properties.name?.title[0]?.plain_text ?? '',
       slug:
-        tag.properties.slug.formula.type === 'string'
+        tag.properties.slug?.formula?.type === 'string'
           ? tag.properties.slug.formula.string!
           : '/not-found',
     })),
