@@ -41,8 +41,8 @@ function structureSingleBlogObject(
   const createdDate = properties.createdDate?.created_time ?? '';
   const lastEditedDate = properties.lastEditedDate?.last_edited_time ?? '';
   const publishedDate = properties.publishedDate?.date?.start ?? '';
-  const authorIds = properties.author?.relation?.map((relation) => relation.id) || [];
-  const tagIds = properties.tags?.relation?.map((relation) => relation.id) || [];
+  const authorIds = properties.author?.relation?.map((relation: { id: string }) => relation.id) || [];
+  const tagIds = properties.tags?.relation?.map((relation: { id: string }) => relation.id) || [];
 
   // Find authors and tags based on IDs
   const postAuthors = authors?.results?.filter((author) => authorIds.includes(author.id)) || [];
@@ -124,20 +124,7 @@ export async function getAllPosts(client: Client) {
   }) as Promise<BlogDbReq>;
   const tagsPromise = getAllTags(client);
   const authorsPromise = getAllAuthors(client);
-  const [posts, tags, authors] = await Promise.all([
-    postsPromise.catch((error) => {
-      console.error('Error fetching posts:', error);
-      return { results: [] };
-    }),
-    tagsPromise.catch((error) => {
-      console.error('Error fetching tags:', error);
-      return { results: [] };
-    }),
-    authorsPromise.catch((error) => {
-      console.error('Error fetching authors:', error);
-      return { results: [] };
-    }),
-  ]);
+  const [posts, tags, authors] = await Promise.all([postsPromise, tagsPromise, authorsPromise]);
 
   if (!posts || !tags || !authors) {
     throw new Error('Failed to fetch required data');
@@ -257,8 +244,8 @@ export async function getSimilarPosts(client: Client, currentBlogId: string): Pr
       return [];
     }
 
-    const currentAuthorIds = currentPost.properties?.author?.relation?.map((relation) => relation.id) || [];
-    const currentTagIds = currentPost.properties?.tags?.relation?.map((relation) => relation.id) || [];
+    const currentAuthorIds = currentPost.author?.map((author) => author.id) || [];
+    const currentTagIds = currentPost.tags?.map((tag) => tag.id) || [];
 
     if (!Array.isArray(structuredPosts)) {
       console.error('Structured posts data is invalid.');
@@ -266,16 +253,16 @@ export async function getSimilarPosts(client: Client, currentBlogId: string): Pr
     }
 
     const similarPosts = structuredPosts.filter((post) => {
-      const postAuthorIds = post.properties?.author?.relation?.map((relation) => relation.id) || [];
-      const postTagIds = post.properties?.tags?.relation?.map((relation) => relation.id) || [];
-
+      const postAuthorIds = post.author?.map((author) => author.id) || [];
+      const postTagIds = post.tags?.map((tag) => tag.id) || [];
+    
       const hasSharedAuthor = postAuthorIds.some((authorId) => currentAuthorIds.includes(authorId));
-      const hasSharedTag = postTagIds.some((tagId) => currentTagIds.includes(tagId));
+      const hasSharedTag = postTagIds.some((tagId) => currentTagIds.includes(tagId));    
 
       //exclude the current post from the results
       return (
         (hasSharedAuthor || hasSharedTag) &&
-        post.properties?.ID?.unique_id?.number !== parseInt(currentBlogId)
+        post.ID !== parseInt(currentBlogId)
       );
     });
 
