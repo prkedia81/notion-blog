@@ -41,55 +41,55 @@ function structureSingleBlogObject(
   const createdDate = properties.createdDate?.created_time ?? '';
   const lastEditedDate = properties.lastEditedDate?.last_edited_time ?? '';
   const publishedDate = properties.publishedDate?.date?.start ?? '';
-  const authorIds = properties.author?.relation.map((relation) => relation.id) || [];
-  const tagIds = properties.tags?.relation.map((relation) => relation.id) || [];
+  const authorIds = properties.author?.relation?.map((relation: { id: string }) => relation.id) || [];
+  const tagIds = properties.tags?.relation?.map((relation: { id: string }) => relation.id) || [];
 
   // Find authors and tags based on IDs
-  const postAuthors = authors.results.filter((author) => authorIds.includes(author.id));
-  const postTags = tags.results.filter((tag) => tagIds.includes(tag.id));
+  const postAuthors = authors?.results?.filter((author) => authorIds.includes(author.id)) || [];
+  const postTags = tags?.results?.filter((tag) => tagIds.includes(tag.id)) || [];
 
   return {
     createdDate,
     content,
     author: postAuthors.map((author) => ({
-      id: author.properties.ID.unique_id.number || 0,
+      id: author.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
-      name: author.properties.name.title[0].plain_text! || '',
+      name: author.properties.name?.title?.[0]?.plain_text ?? '',
       slug:
-        author.properties.slug.formula.type === 'string'
+        author.properties.slug?.formula?.type === 'string'
           ? author.properties.slug.formula.string!
           : '/not-found',
       image:
-        author.properties.authorImage?.files.map((file) =>
+        author.properties.authorImage?.files?.map((file) =>
           file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
         ) || [],
       // @ts-ignore
-      bio: author.properties.authorBio?.rich_text[0]?.plain_text || '',
+      bio: author.properties.authorBio?.rich_text?.[0]?.plain_text || '',
     })),
     // @ts-ignore
     slug:
       // @ts-ignore
-      properties.slug?.rich_text[0]?.plain_text ??
+      properties.slug?.rich_text?.[0]?.plain_text ??
       // @ts-ignore
       convertToSlug(properties.title?.title[0]?.plain_text ?? ''),
     featured: properties.featured?.checkbox ?? false,
     // TODO: Fix this
     // @ts-ignore
-    seoDescription: properties.seoDescription?.rich_text[0]?.plain_text ?? '',
+    seoDescription: properties.seoDescription?.rich_text?.[0]?.plain_text ?? '',
     lastEditedDate,
     publishedDate,
     coverImage:
       properties.coverImage?.files.map((file) =>
         file.type === 'external' ? file.external.url : file.type === 'file' ? file?.file.url : ''
       ) ?? [],
-    ID: properties.ID.unique_id.number || 0,
+    ID: properties.ID?.unique_id?.number || 0,
     isPublished: properties.isPublished?.checkbox ?? false,
     tags: postTags.map((tag) => ({
-      id: tag.properties.ID.unique_id.number || 0,
+      id: tag.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
-      name: tag.properties.name.title[0].plain_text ?? '',
+      name: tag.properties.name?.title[0]?.plain_text ?? '',
       slug:
-        tag.properties.slug.formula.type === 'string'
+        tag.properties.slug?.formula?.type === 'string'
           ? tag.properties.slug.formula.string!
           : '/not-found',
     })),
@@ -126,6 +126,9 @@ export async function getAllPosts(client: Client) {
   const authorsPromise = getAllAuthors(client);
   const [posts, tags, authors] = await Promise.all([postsPromise, tagsPromise, authorsPromise]);
 
+  if (!posts || !tags || !authors) {
+    throw new Error('Failed to fetch required data');
+  }
   const structuredPosts = structureBlogObject(posts, tags, authors);
   return structuredPosts;
 }
@@ -146,23 +149,38 @@ async function getAllBlocks(client: Client, blockId: string) {
         })
       )) as PageContentReq;
 
+      if (!response || !Array.isArray(response.results)) {
+        console.warn(`Invalid response for block ID ${blockId}. Skipping.`);
+        break;
+      }
+
       const blocks = response.results as BlockTypes[];
       allBlocks = allBlocks.concat(blocks);
-      hasMore = response.has_more;
+      hasMore = response.has_more ?? false;
       startCursor = response.next_cursor;
 
       const childPromises = blocks
         .filter((block) => block.has_children)
         .map((block) =>
-          getAllBlocks(client, block.id).then((childBlocks) => {
-            block.children = childBlocks;
-          })
+          getAllBlocks(client, block.id)
+            .then((childBlocks) => {
+              if (Array.isArray(childBlocks)) {
+                block.children = childBlocks;
+              } else {
+                console.warn(`Unexpected child block data for block ID ${block.id}`);
+                block.children = [];
+              }
+            })
+            .catch((error) => {
+              console.error(`Error retrieving children for block ID ${block.id}:`, error);
+              block.children = [];
+            })
         );
 
       await Promise.all(childPromises);
     }
   } catch (error) {
-    console.error('Error retrieving block content:', error);
+    console.error(`Error retrieving block content for block ID ${blockId}:`, error);
   }
 
   return allBlocks;
@@ -170,26 +188,41 @@ async function getAllBlocks(client: Client, blockId: string) {
 
 export async function getBlogById(client: Client, id: string): Promise<BlogPost | null> {
   // TODO: If not found return null
-  const postPromise = client.databases.query({
-    database_id: getBlogId(),
-    filter: {
-      property: 'ID',
-      unique_id: {
-        equals: parseInt(id),
+  try {
+    const postPromise = client.databases.query({
+      database_id: getBlogId(),
+      filter: {
+        property: 'ID',
+        unique_id: {
+          equals: parseInt(id),
+        },
       },
-    },
-  }) as Promise<BlogDbReq>;
-  const tagsPromise = getAllTags(client);
-  const authorsPromise = getAllAuthors(client);
-  const [postObject, tags, authors] = await Promise.all([postPromise, tagsPromise, authorsPromise]);
+    }) as Promise<BlogDbReq>;
+    const tagsPromise = getAllTags(client);
+    const authorsPromise = getAllAuthors(client);
+    const [postObject, tags, authors] = await Promise.all([postPromise, tagsPromise, authorsPromise]);
 
-  if (!postObject.results[0]) return null;
+    if (!postObject || !Array.isArray(postObject.results) || !postObject.results[0]) {
+      console.warn(`Blog post with ID ${id} not found.`);
+      return null;
+    }
 
-  const contentBlocks = await getAllBlocks(client, postObject.results[0].id);
-  const content = parseBlocksToHTML(contentBlocks);
-  const structuredPost = structureSingleBlogObject(postObject.results[0], tags, authors, content);
+    const postResult = postObject.results[0];
 
-  return structuredPost;
+    if (!postResult.id) {
+      console.error(`Invalid blog post structure for ID ${id}.`);
+      return null;
+    }
+
+    const contentBlocks = await getAllBlocks(client, postResult.id);
+    const content = contentBlocks ? parseBlocksToHTML(contentBlocks) : '';
+    const structuredPost = structureSingleBlogObject(postResult, tags, authors, content);
+
+    return structuredPost;
+  } catch (error) {
+    console.error(`Error retrieving blog post with ID ${id}:`, error);
+    return null;
+  }
 }
 
 export async function getPageById(client: Client, id: string) {
@@ -200,29 +233,42 @@ export async function getPageById(client: Client, id: string) {
 }
 
 export async function getSimilarPosts(client: Client, currentBlogId: string): Promise<BlogPost[]> {
-  const structuredPosts = await getAllPosts(client);
-  const currentPost = structuredPosts.find(
-    (post) => post.ID === parseInt(currentBlogId)
-  );
+  try {
+    const structuredPosts = await getAllPosts(client);
+    const currentPost = structuredPosts.find(
+      (post) => post.ID === parseInt(currentBlogId)
+    );
 
-  if (!currentPost) {
-    console.warn(`Blog with ID ${currentBlogId} not found.`);
+    if (!currentPost) {
+      console.warn(`Blog with ID ${currentBlogId} not found.`);
+      return [];
+    }
+
+    const currentAuthorIds = currentPost.author?.map((author) => author.id) || [];
+    const currentTagIds = currentPost.tags?.map((tag) => tag.id) || [];
+
+    if (!Array.isArray(structuredPosts)) {
+      console.error('Structured posts data is invalid.');
+      return [];
+    }
+
+    const similarPosts = structuredPosts.filter((post) => {
+      const postAuthorIds = post.author?.map((author) => author.id) || [];
+      const postTagIds = post.tags?.map((tag) => tag.id) || [];
+    
+      const hasSharedAuthor = postAuthorIds.some((authorId) => currentAuthorIds.includes(authorId));
+      const hasSharedTag = postTagIds.some((tagId) => currentTagIds.includes(tagId));    
+
+      //exclude the current post from the results
+      return (
+        (hasSharedAuthor || hasSharedTag) &&
+        post.ID !== parseInt(currentBlogId)
+      );
+    });
+
+    return similarPosts;
+  } catch (error) {
+    console.error(`Error retrieving similar posts for blog ID ${currentBlogId}:`, error);
     return [];
   }
-
-  const currentAuthorIds = currentPost.properties.author?.relation.map((relation) => relation.id) || [];
-  const currentTagIds = currentPost.properties.tags?.relation.map((relation) => relation.id) || [];
-
-  const similarPosts = structuredPosts.results.filter((post) => {
-    const postAuthorIds = post.properties.author?.relation.map((relation) => relation.id) || [];
-    const postTagIds = post.properties.tags?.relation.map((relation) => relation.id) || [];
-
-    const hasSharedAuthor = postAuthorIds.some((authorId) => currentAuthorIds.includes(authorId));
-    const hasSharedTag = postTagIds.some((tagId) => currentTagIds.includes(tagId));
-
-    //exclude the current post from the results
-    return (hasSharedAuthor || hasSharedTag) && post.properties.ID.unique_id.number !== parseInt(currentBlogId);
-  });
-
-  return structuredPosts;
 }
