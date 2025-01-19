@@ -1,6 +1,6 @@
 {
   "name": "@prkedia81/notion-blogs",
-  "version": "0.0.7",
+  "version": "0.0.9",
   "description": "Creating a blog from Notion DB",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

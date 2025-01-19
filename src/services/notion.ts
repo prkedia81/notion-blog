@@ -1,8 +1,8 @@
 import { Client } from '@notionhq/client';
-import { getPostsByAuthor } from './authors';
+import { getPostsByAuthor, getAllAuthors } from './authors';
 import { getAllPosts, getBlogById } from './blogs';
-import { getPostsByTag } from './tags';
-import type { BlogPost, AuthorProperty } from '../types/notionTypes';
+import { getPostsByTag, getAllTags } from './tags';
+import type { BlogPost, Authors, TagsDbReq, Tags } from '../types/notionTypes';
 
 interface NotionConfig {
   auth?: string;
@@ -148,17 +148,27 @@ export class NotionBlog {
     return getAllPosts(this.client);
   }
 
-  async getBlogById(id: string): Promise<BlogPost | null> {
+  async getBlogById(id: string, includeSimilarBlogs = false): Promise<BlogPost | null> {
     this.checkInitialized();
-    return getBlogById(this.client, id);
+    return getBlogById(this.client, id, includeSimilarBlogs);
+  }
+
+  async getAllAuthors(): Promise<Authors[]> {
+    this.checkInitialized();
+    return getAllAuthors(this.client);
   }
 
   async getPostsByAuthor(authorSlug: string): Promise<{
-    author: AuthorProperty | null;
+    author: Authors | null;
     filteredBlogs: BlogPost[];
   }> {
     this.checkInitialized();
     return getPostsByAuthor(this.client, authorSlug);
+  }
+
+  async getAllTags(): Promise<Tags[]> {
+    this.checkInitialized();
+    return getAllTags(this.client);
   }
 
   async getPostsByTag(tagSlug: string): Promise<BlogPost[]> {

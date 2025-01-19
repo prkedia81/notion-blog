@@ -86,16 +86,20 @@ declare interface BlogRelations {
   id: number;
   name: string;
   slug: string;
+  lastEditedDate: string;
+  createdDate: string;
 }
 
-export declare interface AuthorProperty extends BlogRelations {
+export declare interface Tags extends BlogRelations {}
+
+export declare interface Authors extends BlogRelations {
   image: string[];
   bio: string;
 }
 
 export declare interface BlogPost {
   createdDate: string;
-  author: AuthorProperty[];
+  author: Authors[];
   slug: string;
   featured: boolean;
   seoDescription: string;
@@ -108,6 +112,7 @@ export declare interface BlogPost {
   'AI summary': string;
   title: string;
   content?: string;
+  similarPosts?: BlogPost[];
 }
 
 export declare interface PageContentReq extends ListBlockChildrenResponse {}
