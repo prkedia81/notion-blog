@@ -2,13 +2,15 @@ import { Client } from '@notionhq/client';
 import { getPostsByAuthor, getAllAuthors } from './authors';
 import { getAllPosts, getBlogById } from './blogs';
 import { getPostsByTag, getAllTags } from './tags';
-import type { BlogPost, Authors, TagsDbReq, Tags } from '../types/notionTypes';
+import { getAllSubscribers, getSubscriberFromEmail, getSubscriberFromId, /*createNewSubscriber*/ } from './newsletter';
+import type { BlogPost, Authors, TagsDbReq, Tags, Newsletter, NewsletterPageProperties } from '../types/notionTypes';
 
 interface NotionConfig {
   auth?: string;
   blogId?: string;
   tagId?: string;
   authorId?: string;
+  newsletterId?: string;
 }
 
 class NotionClientSingleton {
@@ -16,6 +18,7 @@ class NotionClientSingleton {
   private static blogId: string | null = null;
   private static tagId: string | null = null;
   private static authorId: string | null = null;
+  private static newsletterId: string | null = null;
 
   private constructor() {}
 
@@ -40,6 +43,7 @@ class NotionClientSingleton {
         if (config.blogId) NotionClientSingleton.blogId = config.blogId;
         if (config.tagId) NotionClientSingleton.tagId = config.tagId;
         if (config.authorId) NotionClientSingleton.authorId = config.authorId;
+        if (config.newsletterId) NotionClientSingleton.newsletterId = config.newsletterId;
       }
     }
 
@@ -90,6 +94,18 @@ class NotionClientSingleton {
     }
     return NotionClientSingleton.authorId;
   }
+
+  public static setNewsletterId(id: string): void {
+    NotionClientSingleton.newsletterId = id;
+  }
+
+  public static getNewsletterId(): string | null {
+    if (!NotionClientSingleton.newsletterId) {
+      const envNewsletterId = process.env.NOTION_NEWSLETTER_ID;
+      NotionClientSingleton.newsletterId = envNewsletterId || null;
+    }
+    return NotionClientSingleton.newsletterId;
+  }
 }
 
 // Helper functions
@@ -109,6 +125,76 @@ export function getAuthorId(): string | null {
   return NotionClientSingleton.getAuthorId();
 }
 
+export function getNewsletterId(): string | null {
+  return NotionClientSingleton.getNewsletterId();
+}
+
+// Newsletter functions
+export async function getAllNewsletterSubscribers(client: Client) {
+  return await getAllSubscribers(client);
+}
+
+export async function getSubscriberByEmail(client: Client, email: string) {
+  return await getSubscriberFromEmail(client, email);
+}
+
+export async function getSubscriberById(client: Client, subscriberId: number) {
+  return await getSubscriberFromId(client, subscriberId);
+}
+
+// export async function createNewsletterSubscriber(client: Client, name: string, email: string) {
+//   return await createNewSubscriber(client, name, email);
+// }
+
+export class NotionNewsletter {
+  private static instance: NotionNewsletter;
+  private initialized: boolean = false;
+  private client: Client;
+
+  public constructor(config?: { notionKey?: string; newsletterDatabaseId?: string }) {
+    if (!config) {
+      this.client = NotionClientSingleton.getInstance();
+    } else {
+      this.client = NotionClientSingleton.getInstance({
+        auth: config.notionKey,
+        newsletterId: config.newsletterDatabaseId,
+      });
+    }
+
+    this.initialized = true;
+    return this;
+  }
+
+  private checkInitialized(): void {
+    if (!this.initialized) {
+      throw new Error(
+        'NotionNewsletter not initialized. Please initiate the object first with your configuration.'
+      );
+    }
+  }
+
+  async getAllSubscribers(): Promise<Newsletter[]> {
+    this.checkInitialized();
+    return getAllSubscribers(this.client);
+  }
+
+  async getSubscriberFromEmail(emailId: string): Promise<Newsletter | null> {
+    this.checkInitialized();
+    return getSubscriberFromEmail(this.client, emailId);
+  }
+
+  async getSubscriberFromId(subscriberId: number): Promise<Newsletter | null> {
+    this.checkInitialized();
+    return getSubscriberFromId(this.client, subscriberId);
+  }
+
+  // async createNewSubscriber(name: string, email: string): Promise<NewsletterPageProperties> {
+  //   this.checkInitialized();
+  //   return createNewSubscriber(this.client, name, email);
+  // }
+}
+
+// Existing NotionBlog Class
 export class NotionBlog {
   private static instance: NotionBlog;
   private initialized: boolean = false;
@@ -175,4 +261,24 @@ export class NotionBlog {
     this.checkInitialized();
     return getPostsByTag(this.client, tagSlug);
   }
+
+  async getAllNewsletterSubscribers(): Promise<Newsletter[]> {
+    this.checkInitialized();
+    return getAllSubscribers(this.client);
+  }
+
+  async getSubscriberByEmail(email: string): Promise<Newsletter | null> {
+    this.checkInitialized();
+    return getSubscriberFromEmail(this.client, email);
+  }
+
+  async getSubscriberById(subscriberId: number): Promise<Newsletter | null> {
+    this.checkInitialized();
+    return getSubscriberFromId(this.client, subscriberId);
+  }
+
+  // async createNewsletterSubscriber(name: string, email: string): Promise<NewsletterPageProperties> {
+  //   this.checkInitialized();
+  //   return createNewSubscriber(this.client, name, email);
+  // }
 }

@@ -120,3 +120,27 @@ export declare interface PageContentReq extends ListBlockChildrenResponse {}
 export declare type BlockTypes = BlockObjectResponse & {
   children?: BlockObjectResponse[];
 };
+
+export declare interface NewsletterPageProperties extends Record<string, any> {
+  ID: UniqueIdPropertyItemObjectResponse;
+  emailId: TitlePropertyItemObjectResponse;
+  createdDate: CreatedTimePropertyItemObjectResponse;
+  lastEditedDate: LastEditedTimePropertyItemObjectResponse;
+  name?: RichTextPropertyItemObjectResponse;
+}
+
+export declare interface NewsletterPageResult extends PageObjectResponse {
+  properties: NewsletterPageProperties;
+}
+
+export declare interface NewsletterDbReq extends QueryDatabaseResponse {
+  results: NewsletterPageResult[];
+}
+
+export declare interface Newsletter {
+  ID: number;
+  emailId: string;
+  createdDate: string;
+  lastEditedDate: string;
+  name?: string;
+}
