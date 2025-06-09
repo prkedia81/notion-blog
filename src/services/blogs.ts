@@ -295,3 +295,54 @@ async function getSimilarPosts(
     return [];
   }
 }
+
+export async function getBlogBySlug(
+  client: Client,
+  slug: string,
+  includeSimilarBlogs = false
+): Promise<BlogPost | null> {
+  try {
+    const postPromise = client.databases.query({
+      database_id: getBlogId(),
+      filter: {
+        property: 'slug',
+        rich_text: {
+          equals: slug,
+        },
+      },
+    }) as Promise<BlogDbReq>;
+    const tagsPromise = getAllTags(client);
+    const authorsPromise = getAllAuthors(client);
+    const [postObject, tags, authors] = await Promise.all([
+      postPromise,
+      tagsPromise,
+      authorsPromise,
+    ]);
+
+    if (!postObject || !Array.isArray(postObject.results) || !postObject.results[0]) {
+      console.warn(`Blog post with slug ${slug} not found.`);
+      return null;
+    }
+
+    const postResult = postObject.results[0];
+
+    if (!postResult.id) {
+      console.error(`Invalid blog post structure for slug ${slug}.`);
+      return null;
+    }
+
+    const contentBlocks = await getAllBlocks(client, postResult.id);
+    const content = contentBlocks ? parseBlocksToHTML(contentBlocks) : '';
+    const structuredPost = structureSingleBlogObject(postResult, tags, authors, content);
+
+    if (includeSimilarBlogs) {
+      const similarPosts = await getSimilarPosts(client, structuredPost.ID.toString());
+      structuredPost.similarPosts = similarPosts;
+    }
+
+    return structuredPost;
+  } catch (error) {
+    console.error(`Error retrieving blog post with slug ${slug}:`, error);
+    return null;
+  }
+}

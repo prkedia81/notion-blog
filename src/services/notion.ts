@@ -1,6 +1,6 @@
 import { Client } from '@notionhq/client';
 import { getPostsByAuthor, getAllAuthors } from './authors';
-import { getAllPosts, getBlogById } from './blogs';
+import { getAllPosts, getBlogById, getBlogBySlug } from './blogs';
 import { getPostsByTag, getAllTags } from './tags';
 import type { BlogPost, Authors, TagsDbReq, Tags } from '../types/notionTypes';
 
@@ -151,6 +151,11 @@ export class NotionBlog {
   async getBlogById(id: string, includeSimilarBlogs = false): Promise<BlogPost | null> {
     this.checkInitialized();
     return getBlogById(this.client, id, includeSimilarBlogs);
+  }
+
+  async getBlogBySlug(slug: string, includeSimilarBlogs = false): Promise<BlogPost | null> {
+    this.checkInitialized();
+    return getBlogBySlug(this.client, slug, includeSimilarBlogs);
   }
 
   async getAllAuthors(): Promise<Authors[]> {
