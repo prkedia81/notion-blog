@@ -47,9 +47,8 @@ function structureSingleBlogObject(
     properties.author?.relation?.map((relation: { id: string }) => relation.id) || [];
   const tagIds = properties.tags?.relation?.map((relation: { id: string }) => relation.id) || [];
 
-  // Find authors and tags based on IDs
-  const postAuthors = authors?.filter((author) => authorIds.includes(author.id.toString())) || [];
-  const postTags = tags?.filter((tag) => tagIds.includes(tag.id.toString())) || [];
+  const postAuthors = authors?.filter((author) => authorIds.includes(author.uuid)) || [];
+  const postTags = tags?.filter((tag) => tagIds.includes(tag.uuid)) || [];
 
   // const authorData = postAuthors.map((author) => ({
   //   id: author.id,
@@ -111,8 +110,6 @@ function structureBlogObject(posts: BlogDbReq, tags: Tags[], authors: Authors[])
 
 // get all the posts
 export async function getAllPosts(client: Client) {
-  // TODO: Add published -> !!
-
   // TODO: Get Paginated content -> Fix this later
   const postsPromise = client.databases.query({
     database_id: getBlogId(),

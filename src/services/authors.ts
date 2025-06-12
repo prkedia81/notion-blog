@@ -6,6 +6,7 @@ import { Client } from '@notionhq/client';
 function structureAuthors(authors: AuthorsDbReq): Authors[] {
   const structuredAuthors: Authors[] = authors.results.map((author) => {
     return {
+      uuid: author.id,
       id: author.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
       name: author.properties.name?.title?.[0]?.plain_text ?? '',

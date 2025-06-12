@@ -83,6 +83,7 @@ export declare interface TagsDbReq extends QueryDatabaseResponse {
 }
 
 declare interface BlogRelations {
+  uuid: string;
   id: number;
   name: string;
   slug: string;
@@ -108,7 +109,7 @@ export declare interface BlogPost {
   coverImage: string[];
   ID: number;
   isPublished: boolean;
-  tags: BlogRelations[];
+  tags: Tags[];
   'AI summary': string;
   title: string;
   content?: string;

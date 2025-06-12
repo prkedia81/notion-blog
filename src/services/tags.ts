@@ -6,6 +6,7 @@ import { getTagId } from './notion';
 function structureTags(tags: TagsDbReq): Tags[] {
   const structuredTags: Tags[] = tags.results.map((tag) => {
     return {
+      uuid: tag.id,
       id: tag.properties.ID?.unique_id?.number || 0,
       // @ts-ignore
       name: tag.properties.name?.title?.[0]?.plain_text ?? '',
