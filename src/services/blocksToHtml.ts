@@ -206,6 +206,7 @@ class NotionBlockParser {
         richText: this.parseRichText(block.numbered_list_item.rich_text),
         color: block.numbered_list_item.color,
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
 
@@ -218,6 +219,7 @@ class NotionBlockParser {
         richText: this.parseRichText(block.bulleted_list_item.rich_text),
         color: block.bulleted_list_item.color,
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
 
@@ -313,6 +315,15 @@ class HTMLGenerator {
   generateHTML(blocks: any[]): string {
     const parsedBlocks = this.parser.parseBlocks(blocks);
     return this.blocksToHTML(parsedBlocks);
+  }
+
+  // Recursive method to render any blocks as children
+  private renderChildrenRecursively(children: Block[] | null): string {
+    if (!children || children.length === 0) {
+      return '';
+    }
+
+    return this.blocksToHTML(children);
   }
 
   private blocksToHTML(blocks: Block[]): string {
@@ -496,7 +507,11 @@ class HTMLGenerator {
       block.numberedListItem.color !== 'default'
         ? ` class="color-${block.numberedListItem.color}"`
         : '';
-    return `<li${colorClass}>${content}</li>`;
+
+    // Render children recursively if they exist
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
+
+    return `<li${colorClass}>${content}${childrenHTML}</li>`;
   }
 
   private bulletedListItemToHTML(block: BulletedListItemBlock): string {
@@ -505,7 +520,11 @@ class HTMLGenerator {
       block.bulletedListItem.color !== 'default'
         ? ` class="color-${block.bulletedListItem.color}"`
         : '';
-    return `<li${colorClass}>${content}</li>`;
+
+    // Render children recursively if they exist
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
+
+    return `<li${colorClass}>${content}${childrenHTML}</li>`;
   }
 
   private tableToHTML(block: TableBlock): string {
