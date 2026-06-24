@@ -326,58 +326,51 @@ class HTMLGenerator {
     return this.blocksToHTML(children);
   }
 
+  // Grouped block types that need to be wrapped in a shared container.
+  private static readonly LIST_CONTAINERS = {
+    ol: { open: '<ol>', close: '</ol>' },
+    ul: { open: '<ul>', close: '</ul>' },
+    todo: { open: '<div class="notion-todo-list">', close: '</div>' },
+  } as const;
+
+  private containerFor(block: Block): keyof typeof HTMLGenerator.LIST_CONTAINERS | null {
+    if (!block) return null;
+    switch (block.type) {
+      case 'numbered_list_item':
+        return 'ol';
+      case 'bulleted_list_item':
+        return 'ul';
+      case 'to_do':
+        return 'todo';
+      default:
+        return null;
+    }
+  }
+
   private blocksToHTML(blocks: Block[]): string {
     let html = '';
-    let isInNumberedList = false;
-    let isInBulletedList = false;
-    let isInTodoList = false;
+    // The list container currently open ('ol' | 'ul' | 'todo'), or null if none.
+    let openContainer: keyof typeof HTMLGenerator.LIST_CONTAINERS | null = null;
 
     for (let i = 0; i < blocks.length; i++) {
       const block = blocks[i];
       if (!block) continue;
 
-      if (block.type === 'numbered_list_item') {
-        if (!isInNumberedList) {
-          html += '<ol>';
-          isInNumberedList = true;
-        }
-      } else if (isInNumberedList) {
-        html += '</ol>';
-        isInNumberedList = false;
-      }
+      const wanted = this.containerFor(block);
 
-      if (block.type === 'bulleted_list_item') {
-        if (!isInBulletedList) {
-          html += '<ul>';
-          isInBulletedList = true;
-        }
-      } else if (isInBulletedList) {
-        html += '</ul>';
-        isInBulletedList = false;
-      }
-
-      if (block.type === 'to_do') {
-        if (!isInTodoList) {
-          html += '<div class="notion-todo-list">';
-          isInTodoList = true;
-        }
-      } else if (isInTodoList) {
-        html += '</div>';
-        isInTodoList = false;
+      // Close the previous container BEFORE opening a new one so transitions
+      // between list types (e.g. bullet -> numbered) never produce malformed
+      // HTML like `<ol></ul>`.
+      if (openContainer !== wanted) {
+        if (openContainer) html += HTMLGenerator.LIST_CONTAINERS[openContainer].close;
+        if (wanted) html += HTMLGenerator.LIST_CONTAINERS[wanted].open;
+        openContainer = wanted;
       }
 
       html += this.blockToHTML(block);
     }
 
-    if (isInNumberedList) {
-      html += '</ol>';
-    }
-    if (isInBulletedList) {
-      html += '</ul>';
-    }
-    if (isInTodoList) {
-      html += '</div>';
-    }
+    if (openContainer) html += HTMLGenerator.LIST_CONTAINERS[openContainer].close;
 
     return html;
   }
