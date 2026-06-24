@@ -1,12 +1,40 @@
 {
   "name": "@prkedia81/notion-blogs",
   "version": "0.0.13",
-  "description": "Creating a blog from Notion DB",
+  "description": "Use Notion as a headless CMS for your blog — fetch posts, authors, and tags as typed data and render Notion blocks to clean, SEO-friendly HTML. Works with Next.js, React, and any Node.js app.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
+  "keywords": [
+    "notion",
+    "notion-api",
+    "notion-cms",
+    "headless-cms",
+    "blog",
+    "blogging",
+    "cms",
+    "notion-blog",
+    "notion-to-html",
+    "notion-blocks",
+    "markdown",
+    "nextjs",
+    "react",
+    "typescript",
+    "static-site",
+    "ssg"
+  ],
+  "homepage": "https://github.com/prkedia81/notion-blog-package#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prkedia81/notion-blog-package.git"
+  },
+  "bugs": {
+    "url": "https://github.com/prkedia81/notion-blog-package/issues"
+  },
   "scripts": {
     "build": "npm run build:css && tsc",
     "build:css": "postcss src/styles/tailwind.css -o dist/styles.css",
@@ -19,6 +47,14 @@
   "peerDependencies": {
     "react": ">=16.8.0",
     "react-dom": ">=16.8.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@notionhq/client": "^2.2.15",
