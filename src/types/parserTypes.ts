@@ -17,6 +17,7 @@ declare interface BaseBlock {
     | 'table_row'
     | 'divider'
     | 'video'
+    | 'embed'
     | 'file'
     | 'to_do';
   hasChildren: boolean;
@@ -150,6 +151,15 @@ declare interface VideoBlock extends BaseBlock {
   };
 }
 
+// Add new interface for embed
+declare interface EmbedBlock extends BaseBlock {
+  type: 'embed';
+  embed: {
+    caption: RichText[];
+    url: string;
+  };
+}
+
 // Add new interface for file
 declare interface FileBlock extends BaseBlock {
   type: 'file';
@@ -188,6 +198,7 @@ declare type Block =
   | TableRowBlock
   | DividerBlock
   | VideoBlock
+  | EmbedBlock
   | FileBlock
   | TodoBlock
   | null;
@@ -207,6 +218,7 @@ export {
   TableRowBlock,
   DividerBlock,
   VideoBlock,
+  EmbedBlock,
   FileBlock,
   TodoBlock,
   Block,

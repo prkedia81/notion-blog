@@ -13,6 +13,7 @@ import {
   TableRowBlockObjectResponse,
   DividerBlockObjectResponse,
   VideoBlockObjectResponse,
+  EmbedBlockObjectResponse,
   FileBlockObjectResponse,
   ToDoBlockObjectResponse,
 } from '@notionhq/client/build/src/api-endpoints';
@@ -32,6 +33,7 @@ import type {
   TableRowBlock,
   DividerBlock,
   VideoBlock,
+  EmbedBlock,
   FileBlock,
   TodoBlock,
 } from '../types/parserTypes';
@@ -72,6 +74,8 @@ class NotionBlockParser {
         return this.parseDivider(block);
       case 'video':
         return this.parseVideo(block);
+      case 'embed':
+        return this.parseEmbed(block);
       case 'file':
         return this.parseFile(block);
       case 'to_do':
@@ -273,6 +277,18 @@ class NotionBlockParser {
     };
   }
 
+  private parseEmbed(block: EmbedBlockObjectResponse): EmbedBlock {
+    return {
+      id: block.id,
+      type: 'embed',
+      hasChildren: block.has_children,
+      embed: {
+        caption: this.parseRichText(block.embed.caption),
+        url: block.embed.url,
+      },
+    };
+  }
+
   private parseFile(block: FileBlockObjectResponse): FileBlock {
     return {
       id: block.id,
@@ -405,6 +421,8 @@ class HTMLGenerator {
         return this.dividerToHTML(block);
       case 'video':
         return this.videoToHTML(block);
+      case 'embed':
+        return this.embedToHTML(block);
       case 'file':
         return this.fileToHTML(block);
       case 'to_do':
@@ -586,6 +604,35 @@ class HTMLGenerator {
     const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
     const match = url.match(regExp);
     return match && match[7].length === 11 ? match[7] : null;
+  }
+
+  private embedToHTML(block: EmbedBlock): string {
+    const url = block.embed.url;
+    const caption =
+      block.embed.caption.length > 0
+        ? `<figcaption>${this.richTextToHTML(block.embed.caption)}</figcaption>`
+        : '';
+    const sourceLink = `<a class="notion-embed-source" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+
+    // YouTube URLs pasted as an Embed block reuse the existing responsive iframe.
+    const youTubeId = this.getYouTubeVideoId(url);
+    const iframeSrc = youTubeId ? `https://www.youtube.com/embed/${youTubeId}` : url;
+
+    return `
+      <figure class="notion-embed">
+        <div class="notion-embed-container">
+          <iframe
+            src="${iframeSrc}"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+            loading="lazy"
+          ></iframe>
+        </div>
+        ${sourceLink}
+        ${caption}
+      </figure>
+    `;
   }
 
   private fileToHTML(block: FileBlock): string {
