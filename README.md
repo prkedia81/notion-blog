@@ -71,7 +71,9 @@ Write in Notion. Ship a blog. That's it.
 ## Features
 
 - ✍️ **Author in Notion** — your writers never touch code or markdown.
-- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, columns, tables, nested lists, to-dos, video (incl. YouTube embeds), files, dividers and rich-text annotations (bold, italic, code, color, links).
+- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, columns, tables (with header rows/columns), table of contents, nested lists, to-dos, video (incl. YouTube embeds), files, dividers, mentions, inline equations and rich-text annotations (bold, italic, code, color, links).
+- 🔖 **Auto table of contents** — Notion's ToC block is rendered from the page's own headings, which each get a slugified anchor `id` for deep linking.
+- 🛡️ **Safe output** — all text is HTML-escaped and script-bearing URL schemes are stripped.
 - 🔗 **Relations resolved** — authors and tags are joined into each post automatically.
 - 🧭 **Routing-ready** — fetch by numeric `ID` or by URL `slug`.
 - 🧩 **"Similar posts"** — surface related content by shared author/tag with one flag.
@@ -361,11 +363,13 @@ The generated HTML uses stable, predictable class names so you can style it howe
 
 | Class | Applied to |
 | --- | --- |
-| `.notion-heading` | `<h1>`/`<h2>`/`<h3>` |
+| `.notion-heading` | `<h1>`/`<h2>`/`<h3>` (each carries an anchor `id`) |
+| `.notion-toc` / `.notion-toc-item` / `.notion-toc-level-1\|2\|3` | table of contents |
 | `.notion-image` | image `<figure>` |
 | `.notion-callout` | callout box |
 | `.notion-column-list` / `.notion-column` | multi-column layouts |
-| `.notion-table` / `.notion-table-container` | tables |
+| `.notion-table` / `.notion-table-container` | tables (`<thead>`/`<tbody>`, `<th scope>` for headers) |
+| `.notion-mention` / `.notion-equation` | inline mentions and equations |
 | `.notion-video` / `.notion-video-container` | video & YouTube embeds |
 | `.notion-file` | file attachments |
 | `.notion-todo-item` (`.checked`) | to-do items |
@@ -374,6 +378,22 @@ The generated HTML uses stable, predictable class names so you can style it howe
 
 Style these classes in your own CSS, or scope a `.prose` / Tailwind Typography wrapper around the rendered `content` for instant, attractive defaults.
 
+### Styling the table of contents
+
+The ToC is rendered as a **flat** list with a level class on each item, so it stays correct even when a page starts at `##` or skips a level. Indentation is yours to define:
+
+```css
+.notion-toc ul { list-style: none; padding-left: 0; }
+.notion-toc-level-2 { padding-left: 1rem; }
+.notion-toc-level-3 { padding-left: 2rem; }
+```
+
+Every heading is emitted with a slugified anchor `id` (`## Getting Started` → `id="getting-started"`, with `-2`, `-3` suffixes for repeated titles), so `#anchor` deep links work anywhere on the page — not just from the ToC. If your layout has a sticky header, add `scroll-margin-top` so anchored headings aren't hidden underneath it:
+
+```css
+.notion-heading { scroll-margin-top: 5rem; }
+```
+
 ---
 
 ## Supported Notion blocks
@@ -381,19 +401,31 @@ Style these classes in your own CSS, or scope a `.prose` / Tailwind Typography w
 | ✅ Supported | Notes |
 | --- | --- |
 | Paragraph | with bold, italic, strikethrough, underline, inline code, color, links |
-| Heading 1 / 2 / 3 | |
+| Heading 1 / 2 / 3 | each gets a slugified anchor `id` for deep linking |
+| Table of contents | built automatically from the page's own headings |
+| Mentions | people, dates, pages and link previews render as text (linked when Notion supplies a URL) |
+| Inline equations | rendered as `<code class="notion-equation">` |
 | Bulleted list | **nested** children supported |
 | Numbered list | **nested** children supported |
 | To-do | rendered with a disabled checkbox reflecting checked state |
 | Image | external & uploaded, with captions, lazy-loaded |
 | Callout | emoji icon + color |
 | Columns | multi-column layouts (`column_list` / `column`) |
-| Table | header rows, multi-column |
+| Table | column **and** row headers → `<thead>` / `<th scope="col">` / `<th scope="row">` |
 | Video | direct files **and** YouTube → responsive iframe embed |
 | File | download link with filename |
 | Divider | |
 
 Unsupported block types are skipped gracefully rather than throwing.
+
+### Upgrading to 0.0.16
+
+Two changes affect rendered output. Both are fixes, but they're visible:
+
+- **Tables now emit `<thead>`, `<tbody>` and `<th>`.** If you style `.notion-table td`, header cells (and the first column of row-header tables) will lose that styling. Add a matching `.notion-table th` rule.
+- **All text is now HTML-escaped.** Previously-broken output containing `<` or `&` renders correctly — but if an author deliberately typed raw HTML into Notion (a `<br>`, an embed snippet), it now shows as literal text instead of being interpreted.
+
+Also new: headings carry `id` attributes, image `alt` text is the plain caption rather than a mangled markup fragment, and `javascript:`/non-image `data:` URLs are dropped from links. Mentions and inline equations render instead of throwing a `TypeError`.
 
 ---
 

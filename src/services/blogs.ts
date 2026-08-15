@@ -14,22 +14,12 @@ import type {
 import { getAllTags } from './tags';
 import { parseBlocksToHTML } from './blocksToHtml';
 import { retryRequest } from '../utils/retryRequests';
+// Imported from the module directly rather than the '../utils' barrel: this file
+// already imports `debug` from '..', and routing through the barrel would deepen
+// that circular reference.
+import { convertToSlug } from '../utils/slugify';
 import { Client } from '@notionhq/client';
 import { debug } from '..';
-
-function convertToSlug(text: string): string {
-  return (
-    text
-      // Convert to lowercase
-      .toLowerCase()
-      // Replace all special characters and spaces with hyphens
-      .replace(/[^a-z0-9]+/g, '-')
-      // Remove hyphens from start and end
-      .replace(/^-+|-+$/g, '')
-      // Remove consecutive hyphens
-      .replace(/-+/g, '-')
-  );
-}
 
 function structureSingleBlogObject(
   post: BlogPageResult,

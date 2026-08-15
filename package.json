@@ -1,6 +1,6 @@
 {
   "name": "@prkedia81/notion-blogs",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "description": "Use Notion as a headless CMS for your blog — fetch posts, authors, and tags as typed data and render Notion blocks to clean, SEO-friendly HTML. Works with Next.js, React, and any Node.js app.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

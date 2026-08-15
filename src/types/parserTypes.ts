@@ -15,6 +15,7 @@ declare interface BaseBlock {
     | 'bulleted_list_item'
     | 'table'
     | 'table_row'
+    | 'table_of_contents'
     | 'divider'
     | 'video'
     | 'embed'
@@ -26,7 +27,11 @@ declare interface BaseBlock {
 
 // Rich text types
 declare interface RichText {
-  type: 'text';
+  // Notion returns three rich-text variants. Only `text` carries a `.text`
+  // object natively; `mention` and `equation` are normalised into the same
+  // shape by the parser (content from `plain_text`, link from `href`) so that
+  // every consumer can read `text.content` / `text.link` unconditionally.
+  type: 'text' | 'mention' | 'equation';
   text: {
     content: string;
     link: { url: string } | null;
@@ -134,6 +139,16 @@ declare interface TableRowBlock extends BaseBlock {
   };
 }
 
+// Notion's table_of_contents block carries no heading data — its entire payload
+// is a color. The renderer derives the entry list by walking the document's
+// headings, so this block only needs to record the color.
+declare interface TableOfContentsBlock extends BaseBlock {
+  type: 'table_of_contents';
+  tableOfContents: {
+    color: string;
+  };
+}
+
 // Add new interface for divider
 declare interface DividerBlock extends BaseBlock {
   type: 'divider';
@@ -196,6 +211,7 @@ declare type Block =
   | BulletedListItemBlock
   | TableBlock
   | TableRowBlock
+  | TableOfContentsBlock
   | DividerBlock
   | VideoBlock
   | EmbedBlock
@@ -216,6 +232,7 @@ export {
   BulletedListItemBlock,
   TableBlock,
   TableRowBlock,
+  TableOfContentsBlock,
   DividerBlock,
   VideoBlock,
   EmbedBlock,
