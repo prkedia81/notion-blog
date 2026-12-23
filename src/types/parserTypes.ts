@@ -21,7 +21,9 @@ declare interface BaseBlock {
     | 'embed'
     | 'file'
     | 'to_do'
-    | 'quote';
+    | 'quote'
+    | 'code'
+    | 'toggle';
   hasChildren: boolean;
   children?: Block[] | null;
 }
@@ -103,6 +105,7 @@ declare interface HeadingBlock extends BaseBlock {
   heading: {
     richText: RichText[];
     color: string;
+    isToggleable: boolean;
   };
 }
 
@@ -209,6 +212,25 @@ declare interface QuoteBlock extends BaseBlock {
   };
 }
 
+// Add new interface for code
+declare interface CodeBlock extends BaseBlock {
+  type: 'code';
+  code: {
+    richText: RichText[];
+    caption: RichText[];
+    language: string;
+  };
+}
+
+// Add new interface for toggle
+declare interface ToggleBlock extends BaseBlock {
+  type: 'toggle';
+  toggle: {
+    richText: RichText[];
+    color: string;
+  };
+}
+
 // Union type for all possible blocks
 declare type Block =
   | ParagraphBlock
@@ -228,6 +250,8 @@ declare type Block =
   | FileBlock
   | TodoBlock
   | QuoteBlock
+  | CodeBlock
+  | ToggleBlock
   | null;
 
 export {
@@ -250,5 +274,7 @@ export {
   FileBlock,
   TodoBlock,
   QuoteBlock,
+  CodeBlock,
+  ToggleBlock,
   Block,
 };

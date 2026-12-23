@@ -71,7 +71,7 @@ Write in Notion. Ship a blog. That's it.
 ## Features
 
 - ✍️ **Author in Notion** — your writers never touch code or markdown.
-- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, quotes, columns, tables (with header rows/columns), table of contents, nested lists, to-dos, embeds, video (incl. YouTube embeds), files, dividers, mentions, inline equations and rich-text annotations (bold, italic, code, color, links).
+- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, quotes, code, toggles, columns, tables (with header rows/columns), table of contents, nested lists, to-dos, embeds, video (incl. YouTube embeds), files, dividers, mentions, inline equations and rich-text annotations (bold, italic, code, color, links).
 - 🔖 **Auto table of contents** — Notion's ToC block is rendered from the page's own headings, which each get a slugified anchor `id` for deep linking.
 - 🛡️ **Safe output** — all text is HTML-escaped and script-bearing URL schemes are stripped.
 - 🔗 **Relations resolved** — authors and tags are joined into each post automatically.
@@ -368,6 +368,8 @@ The generated HTML uses stable, predictable class names so you can style it howe
 | `.notion-image` | image `<figure>` |
 | `.notion-callout` | callout box |
 | `.notion-quote` | quote `<blockquote>` |
+| `.notion-code` | code `<figure>`; the `<code>` inside carries `language-<name>` |
+| `.notion-toggle` | toggle `<details>`, for toggle lists and toggle headings |
 | `.notion-column-list` / `.notion-column` | multi-column layouts |
 | `.notion-table` / `.notion-table-container` | tables (`<thead>`/`<tbody>`, `<th scope>` for headers) |
 | `.notion-mention` / `.notion-equation` | inline mentions and equations |
@@ -413,6 +415,8 @@ Every heading is emitted with a slugified anchor `id` (`## Getting Started` → 
 | Image | external & uploaded, with captions, lazy-loaded |
 | Callout | emoji icon + color |
 | Quote | `<blockquote>` |
+| Code | `<pre><code class="language-…">` with caption; no syntax highlighting |
+| Toggle | `<details>`, closed until clicked; toggle headings too |
 | Columns | multi-column layouts (`column_list` / `column`) |
 | Table | column **and** row headers → `<thead>` / `<th scope="col">` / `<th scope="row">` |
 | Video | direct files **and** YouTube → responsive iframe embed |
@@ -421,6 +425,16 @@ Every heading is emitted with a slugified anchor `id` (`## Getting Started` → 
 | Divider | |
 
 Content indented under a paragraph, heading, callout, quote or to-do is rendered with it. Unsupported block types are skipped gracefully rather than throwing.
+
+### Upgrading to 0.0.18
+
+**Code blocks** and **toggles** used to be dropped and now show up. **Toggle headings** now open and close; in 0.0.17 their content was always visible.
+
+Browsers put the arrow of a toggle heading on its own line. To keep the two together:
+
+```css
+.notion-toggle summary > * { display: inline; }
+```
 
 ### Upgrading to 0.0.17
 
@@ -558,8 +572,8 @@ Yes — types ship with the package, no `@types/...` needed.
 
 - [ ] Richer, themeable React components (cards, lists, full post renderer)
 - [ ] Pluggable custom block renderers
-- [ ] Code blocks with syntax highlighting
-- [ ] Audio & toggle block support
+- [ ] Syntax highlighting for code blocks
+- [ ] Audio block support
 - [ ] Built-in flex/grid layout presets
 - [ ] Incremental cache / revalidation helpers
 

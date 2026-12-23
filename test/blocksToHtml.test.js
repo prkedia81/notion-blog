@@ -19,7 +19,7 @@ test('quotes render as a blockquote', () => {
   );
 });
 
-test.each(['paragraph', 'heading_2', 'callout', 'quote', 'to_do', 'bulleted_list_item'])(
+test.each(['paragraph', 'heading_2', 'callout', 'quote', 'to_do', 'bulleted_list_item', 'toggle'])(
   'content indented under a %s is kept',
   (type) => {
     const html = parseBlocksToHTML([
@@ -36,4 +36,33 @@ test('a callout with a custom emoji keeps its text', () => {
     custom_emoji: { id: '1', name: 'x', url: 'https://example.com/x.png' },
   };
   expect(parseBlocksToHTML([block('callout', 'Note', { data: { icon } })])).toContain('Note');
+});
+
+test('code keeps its line breaks and shows tags as text', () => {
+  const data = { language: 'plain text', caption: [] };
+  expect(parseBlocksToHTML([block('code', 'if (a < b) {\n  run();\n}', { data })])).toBe(
+    '<figure class="notion-code"><pre><code class="language-plain-text">' +
+      'if (a &lt; b) {\n  run();\n}</code></pre></figure>'
+  );
+});
+
+test('a toggle opens and closes, with its title as the handle', () => {
+  const children = [block('bulleted_list_item', 'Inner')];
+  expect(parseBlocksToHTML([block('toggle', 'Outer', { children })])).toBe(
+    '<details class="notion-toggle"><summary>Outer</summary><ul><li>Inner</li></ul></details>'
+  );
+});
+
+test('only a toggle heading collapses, and it keeps its anchor', () => {
+  const heading = (is_toggleable) =>
+    parseBlocksToHTML([
+      block('heading_2', 'Outer', {
+        data: { is_toggleable },
+        children: [block('paragraph', 'Inner')],
+      }),
+    ]);
+  expect(heading(true)).toMatch(
+    /^<details class="notion-toggle"><summary><h2 id="outer"[^]*<\/h2><\/summary><p>Inner<\/p><\/details>$/
+  );
+  expect(heading(false)).not.toContain('<details');
 });

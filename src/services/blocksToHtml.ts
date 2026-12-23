@@ -18,6 +18,8 @@ import {
   FileBlockObjectResponse,
   ToDoBlockObjectResponse,
   QuoteBlockObjectResponse,
+  CodeBlockObjectResponse,
+  ToggleBlockObjectResponse,
 } from '@notionhq/client/build/src/api-endpoints';
 import type { BlockTypes } from '../types/notionTypes';
 import type {
@@ -40,6 +42,8 @@ import type {
   FileBlock,
   TodoBlock,
   QuoteBlock,
+  CodeBlock,
+  ToggleBlock,
 } from '../types/parserTypes';
 import { escapeAttr, escapeHtml, safeUrl } from '../utils/escapeHtml';
 import { convertToSlug } from '../utils/slugify';
@@ -101,6 +105,10 @@ class NotionBlockParser {
         return this.parseTodo(block);
       case 'quote':
         return this.parseQuote(block);
+      case 'code':
+        return this.parseCode(block);
+      case 'toggle':
+        return this.parseToggle(block);
       default:
         // console.log(block, block.type);
         return null;
@@ -220,15 +228,19 @@ class NotionBlockParser {
     // Type guard to narrow down the block type
     let richText;
     let color;
+    let isToggleable;
     if (block.type === 'heading_1') {
       richText = this.parseRichText(block.heading_1.rich_text);
       color = block.heading_1.color;
+      isToggleable = block.heading_1.is_toggleable;
     } else if (block.type === 'heading_2') {
       richText = this.parseRichText(block.heading_2.rich_text);
       color = block.heading_2.color;
+      isToggleable = block.heading_2.is_toggleable;
     } else if (block.type === 'heading_3') {
       richText = this.parseRichText(block.heading_3.rich_text);
       color = block.heading_3.color;
+      isToggleable = block.heading_3.is_toggleable;
     }
 
     return {
@@ -238,6 +250,7 @@ class NotionBlockParser {
       heading: {
         richText: richText || [],
         color: color || 'black',
+        isToggleable: !!isToggleable,
       },
       children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
@@ -383,6 +396,32 @@ class NotionBlockParser {
       quote: {
         richText: this.parseRichText(block.quote.rich_text),
         color: block.quote.color,
+      },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
+    };
+  }
+
+  private parseCode(block: CodeBlockObjectResponse): CodeBlock {
+    return {
+      id: block.id,
+      type: 'code',
+      hasChildren: block.has_children,
+      code: {
+        richText: this.parseRichText(block.code.rich_text),
+        caption: this.parseRichText(block.code.caption),
+        language: block.code.language,
+      },
+    };
+  }
+
+  private parseToggle(block: ToggleBlockObjectResponse): ToggleBlock {
+    return {
+      id: block.id,
+      type: 'toggle',
+      hasChildren: block.has_children,
+      toggle: {
+        richText: this.parseRichText(block.toggle.rich_text),
+        color: block.toggle.color,
       },
       children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
@@ -587,6 +626,10 @@ class HTMLGenerator {
         return this.todoToHTML(block);
       case 'quote':
         return this.quoteToHTML(block);
+      case 'code':
+        return this.codeToHTML(block);
+      case 'toggle':
+        return this.toggleToHTML(block);
       default:
         return '';
     }
@@ -698,10 +741,16 @@ class HTMLGenerator {
     const anchor = this.headingAnchors[block.id];
     const idAttr = anchor ? ` id="${escapeAttr(anchor)}"` : '';
     const childrenHTML = this.renderChildrenRecursively(block.children || null);
-    return `
-      <${headingTag}${idAttr} class="notion-heading color-${escapeAttr(block.heading.color)}">
+    const heading = `<${headingTag}${idAttr} class="notion-heading color-${escapeAttr(
+      block.heading.color
+    )}">
         ${this.richTextToHTML(block.heading.richText)}
-      </${headingTag}>${childrenHTML}
+      </${headingTag}>`;
+    if (block.heading.isToggleable) {
+      return `<details class="notion-toggle"><summary>${heading}</summary>${childrenHTML}</details>`;
+    }
+    return `
+      ${heading}${childrenHTML}
     `;
   }
 
@@ -951,6 +1000,26 @@ class HTMLGenerator {
       block.quote.color !== 'default' ? ` color-${escapeAttr(block.quote.color)}` : '';
     const childrenHTML = this.renderChildrenRecursively(block.children || null);
     return `<blockquote class="notion-quote${colorClass}"><p>${content}</p>${childrenHTML}</blockquote>`;
+  }
+
+  private codeToHTML(block: CodeBlock): string {
+    const caption =
+      block.code.caption.length > 0
+        ? `<figcaption>${this.richTextToHTML(block.code.caption)}</figcaption>`
+        : '';
+    // Notion's names can hold spaces ("plain text"), which would split the class in two.
+    const language = escapeAttr(block.code.language.replace(/\s+/g, '-'));
+    const content = this.richTextToHTML(block.code.richText);
+    // Kept on one line: whitespace inside <pre> shows up on the page.
+    return `<figure class="notion-code"><pre><code class="language-${language}">${content}</code></pre>${caption}</figure>`;
+  }
+
+  private toggleToHTML(block: ToggleBlock): string {
+    const content = this.richTextToHTML(block.toggle.richText);
+    const colorClass =
+      block.toggle.color !== 'default' ? ` color-${escapeAttr(block.toggle.color)}` : '';
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
+    return `<details class="notion-toggle${colorClass}"><summary>${content}</summary>${childrenHTML}</details>`;
   }
 }
 
