@@ -17,6 +17,7 @@ import {
   EmbedBlockObjectResponse,
   FileBlockObjectResponse,
   ToDoBlockObjectResponse,
+  QuoteBlockObjectResponse,
 } from '@notionhq/client/build/src/api-endpoints';
 import type { BlockTypes } from '../types/notionTypes';
 import type {
@@ -38,6 +39,7 @@ import type {
   EmbedBlock,
   FileBlock,
   TodoBlock,
+  QuoteBlock,
 } from '../types/parserTypes';
 import { escapeAttr, escapeHtml, safeUrl } from '../utils/escapeHtml';
 import { convertToSlug } from '../utils/slugify';
@@ -97,6 +99,8 @@ class NotionBlockParser {
         return this.parseFile(block);
       case 'to_do':
         return this.parseTodo(block);
+      case 'quote':
+        return this.parseQuote(block);
       default:
         // console.log(block, block.type);
         return null;
@@ -150,6 +154,7 @@ class NotionBlockParser {
         richText: this.parseRichText(block.paragraph.rich_text),
         color: block.paragraph.color,
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
   //
@@ -169,29 +174,25 @@ class NotionBlockParser {
   }
 
   private parseCallout(block: CalloutBlockObjectResponse): CalloutBlock {
+    const icon = block.callout.icon;
     return {
       id: block.id,
       type: 'callout',
       hasChildren: block.has_children,
       callout: {
         richText: this.parseRichText(block.callout.rich_text),
-        icon: block.callout.icon
-          ? {
-              type: block.callout.icon.type,
-              ...(block.callout.icon.type === 'emoji'
-                ? { emoji: block.callout.icon.emoji }
-                : block.callout.icon.type === 'external'
-                ? { external: { url: block.callout.icon.external.url } }
-                : {
-                    file: {
-                      url: block.callout.icon.file.url,
-                      expiry_time: block.callout.icon.file.expiry_time,
-                    },
-                  }),
-            }
-          : null,
+        // Any other kind, such as a custom emoji, leaves the callout without an icon.
+        icon:
+          icon?.type === 'emoji'
+            ? { type: 'emoji', emoji: icon.emoji }
+            : icon?.type === 'external'
+            ? { type: 'external', external: { url: icon.external.url } }
+            : icon?.type === 'file'
+            ? { type: 'file', file: { url: icon.file.url, expiry_time: icon.file.expiry_time } }
+            : null,
         color: block.callout.color,
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
 
@@ -238,6 +239,7 @@ class NotionBlockParser {
         richText: richText || [],
         color: color || 'black',
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
 
@@ -369,6 +371,20 @@ class NotionBlockParser {
         checked: block.to_do.checked,
         color: block.to_do.color,
       },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
+    };
+  }
+
+  private parseQuote(block: QuoteBlockObjectResponse): QuoteBlock {
+    return {
+      id: block.id,
+      type: 'quote',
+      hasChildren: block.has_children,
+      quote: {
+        richText: this.parseRichText(block.quote.rich_text),
+        color: block.quote.color,
+      },
+      children: (block as any).children?.map((child: any) => this.parseBlock(child)) || null,
     };
   }
 }
@@ -569,6 +585,8 @@ class HTMLGenerator {
         return this.fileToHTML(block);
       case 'to_do':
         return this.todoToHTML(block);
+      case 'quote':
+        return this.quoteToHTML(block);
       default:
         return '';
     }
@@ -624,7 +642,8 @@ class HTMLGenerator {
       block.paragraph.color !== 'default'
         ? ` class="color-${escapeAttr(block.paragraph.color)}"`
         : '';
-    return `<p${colorClass}>${content}</p>`;
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
+    return `<p${colorClass}>${content}</p>${childrenHTML}`;
   }
 
   private imageToHTML(block: ImageBlock): string {
@@ -649,11 +668,12 @@ class HTMLGenerator {
       block.callout.icon && block.callout.icon.type === 'emoji'
         ? escapeHtml(block.callout.icon.emoji ?? '')
         : '';
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
     return `
       <div class="notion-callout color-${escapeAttr(block.callout.color)}">
         <div class="notion-callout-icon">${icon}</div>
         <div class="notion-callout-content">
-          ${this.richTextToHTML(block.callout.richText)}
+          ${this.richTextToHTML(block.callout.richText)}${childrenHTML}
         </div>
       </div>
     `;
@@ -677,10 +697,11 @@ class HTMLGenerator {
     // that no longer match the table of contents' hrefs.
     const anchor = this.headingAnchors[block.id];
     const idAttr = anchor ? ` id="${escapeAttr(anchor)}"` : '';
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
     return `
       <${headingTag}${idAttr} class="notion-heading color-${escapeAttr(block.heading.color)}">
         ${this.richTextToHTML(block.heading.richText)}
-      </${headingTag}>
+      </${headingTag}>${childrenHTML}
     `;
   }
 
@@ -865,12 +886,15 @@ class HTMLGenerator {
     const iframeSrc = youTubeId
       ? `https://www.youtube.com/embed/${escapeAttr(youTubeId)}`
       : escapeAttr(safeUrl(url));
+    // Screen readers announce a frame by its title.
+    const title = escapeAttr(this.plainTextOf(block.embed.caption) || 'Embedded content');
 
     return `
       <figure class="notion-embed">
         <div class="notion-embed-container">
           <iframe
             src="${iframeSrc}"
+            title="${title}"
             frameborder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowfullscreen
@@ -909,15 +933,24 @@ class HTMLGenerator {
     const colorClass =
       block.todo.color !== 'default' ? ` color-${escapeAttr(block.todo.color)}` : '';
     const checkedClass = block.todo.checked ? ' checked' : '';
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
 
     return `
       <div class="notion-todo-item${colorClass}${checkedClass}">
         <div class="notion-todo-checkbox">
           <input type="checkbox" ${block.todo.checked ? 'checked' : ''} disabled />
         </div>
-        <div class="notion-todo-text">${content}</div>
+        <div class="notion-todo-text">${content}${childrenHTML}</div>
       </div>
     `;
+  }
+
+  private quoteToHTML(block: QuoteBlock): string {
+    const content = this.richTextToHTML(block.quote.richText);
+    const colorClass =
+      block.quote.color !== 'default' ? ` color-${escapeAttr(block.quote.color)}` : '';
+    const childrenHTML = this.renderChildrenRecursively(block.children || null);
+    return `<blockquote class="notion-quote${colorClass}"><p>${content}</p>${childrenHTML}</blockquote>`;
   }
 }
 

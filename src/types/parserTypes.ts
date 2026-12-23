@@ -20,7 +20,8 @@ declare interface BaseBlock {
     | 'video'
     | 'embed'
     | 'file'
-    | 'to_do';
+    | 'to_do'
+    | 'quote';
   hasChildren: boolean;
   children?: Block[] | null;
 }
@@ -199,6 +200,15 @@ declare interface TodoBlock extends BaseBlock {
   };
 }
 
+// Add new interface for quote
+declare interface QuoteBlock extends BaseBlock {
+  type: 'quote';
+  quote: {
+    richText: RichText[];
+    color: string;
+  };
+}
+
 // Union type for all possible blocks
 declare type Block =
   | ParagraphBlock
@@ -217,6 +227,7 @@ declare type Block =
   | EmbedBlock
   | FileBlock
   | TodoBlock
+  | QuoteBlock
   | null;
 
 export {
@@ -238,5 +249,6 @@ export {
   EmbedBlock,
   FileBlock,
   TodoBlock,
+  QuoteBlock,
   Block,
 };

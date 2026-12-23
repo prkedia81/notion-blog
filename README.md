@@ -71,7 +71,7 @@ Write in Notion. Ship a blog. That's it.
 ## Features
 
 - ✍️ **Author in Notion** — your writers never touch code or markdown.
-- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, columns, tables (with header rows/columns), table of contents, nested lists, to-dos, video (incl. YouTube embeds), files, dividers, mentions, inline equations and rich-text annotations (bold, italic, code, color, links).
+- 🧱 **Block-to-HTML parser** — paragraphs, headings, images, callouts, quotes, columns, tables (with header rows/columns), table of contents, nested lists, to-dos, embeds, video (incl. YouTube embeds), files, dividers, mentions, inline equations and rich-text annotations (bold, italic, code, color, links).
 - 🔖 **Auto table of contents** — Notion's ToC block is rendered from the page's own headings, which each get a slugified anchor `id` for deep linking.
 - 🛡️ **Safe output** — all text is HTML-escaped and script-bearing URL schemes are stripped.
 - 🔗 **Relations resolved** — authors and tags are joined into each post automatically.
@@ -367,10 +367,12 @@ The generated HTML uses stable, predictable class names so you can style it howe
 | `.notion-toc` / `.notion-toc-item` / `.notion-toc-level-1\|2\|3` | table of contents |
 | `.notion-image` | image `<figure>` |
 | `.notion-callout` | callout box |
+| `.notion-quote` | quote `<blockquote>` |
 | `.notion-column-list` / `.notion-column` | multi-column layouts |
 | `.notion-table` / `.notion-table-container` | tables (`<thead>`/`<tbody>`, `<th scope>` for headers) |
 | `.notion-mention` / `.notion-equation` | inline mentions and equations |
 | `.notion-video` / `.notion-video-container` | video & YouTube embeds |
+| `.notion-embed` / `.notion-embed-container` / `.notion-embed-source` | embed `<figure>`, its iframe wrapper, and the plain link below it |
 | `.notion-file` | file attachments |
 | `.notion-todo-item` (`.checked`) | to-do items |
 | `.notion-hr` | dividers |
@@ -410,13 +412,19 @@ Every heading is emitted with a slugified anchor `id` (`## Getting Started` → 
 | To-do | rendered with a disabled checkbox reflecting checked state |
 | Image | external & uploaded, with captions, lazy-loaded |
 | Callout | emoji icon + color |
+| Quote | `<blockquote>` |
 | Columns | multi-column layouts (`column_list` / `column`) |
 | Table | column **and** row headers → `<thead>` / `<th scope="col">` / `<th scope="row">` |
 | Video | direct files **and** YouTube → responsive iframe embed |
+| Embed | any URL → iframe, plus a plain link in case the site refuses to be framed |
 | File | download link with filename |
 | Divider | |
 
-Unsupported block types are skipped gracefully rather than throwing.
+Content indented under a paragraph, heading, callout, quote or to-do is rendered with it. Unsupported block types are skipped gracefully rather than throwing.
+
+### Upgrading to 0.0.17
+
+Content that used to be dropped now shows up: **quotes**, and anything **indented** under a paragraph, heading, callout or to-do. A callout with a custom emoji icon renders without the icon instead of throwing a `TypeError`.
 
 ### Upgrading to 0.0.16
 
